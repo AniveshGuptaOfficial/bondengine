@@ -14,6 +14,70 @@ def _normalise_convention(value: str) -> str:
     return text.replace(" /", "/").replace("/ ", "/")
 
 
+class Frequency(str, Enum):
+    """Standard coupon-payment frequencies."""
+
+    ANNUAL = "Annual"
+    SEMIANNUAL = "Semi-Annual"
+    QUARTERLY = "Quarterly"
+    MONTHLY = "Monthly"
+
+    def __str__(self) -> str:
+        return self.value
+
+    @property
+    def periods_per_year(self) -> int:
+        """Number of coupon periods in a full year."""
+        return {
+            Frequency.ANNUAL: 1,
+            Frequency.SEMIANNUAL: 2,
+            Frequency.QUARTERLY: 4,
+            Frequency.MONTHLY: 12,
+        }[self]
+
+    @property
+    def months(self) -> int:
+        """Length of a regular coupon period in months."""
+        return 12 // self.periods_per_year
+
+    @classmethod
+    def parse(cls, value: Any) -> Frequency:
+        """Parse a coupon frequency name."""
+        if isinstance(value, cls):
+            return value
+        if not isinstance(value, str):
+            raise UnknownConventionError(
+                f"unknown coupon frequency {value!r}; "
+                f"accepted values: {', '.join(member.value for member in cls)}"
+            )
+
+        try:
+            return _FREQUENCY_ALIASES[_normalise_convention(value)]
+        except KeyError:
+            raise UnknownConventionError(
+                f"unknown coupon frequency {value!r}; "
+                f"accepted values: {', '.join(member.value for member in cls)}"
+            ) from None
+
+
+_FREQUENCY_ALIASES: dict[str, Frequency] = {
+    _normalise_convention(member.value): member for member in Frequency
+}
+
+_FREQUENCY_ALIASES.update(
+    {
+        "YEARLY": Frequency.ANNUAL,
+        "1": Frequency.ANNUAL,
+        "SEMIANNUAL": Frequency.SEMIANNUAL,
+        "SEMI ANNUAL": Frequency.SEMIANNUAL,
+        "2": Frequency.SEMIANNUAL,
+        "QUARTER": Frequency.QUARTERLY,
+        "4": Frequency.QUARTERLY,
+        "12": Frequency.MONTHLY,
+    }
+)
+
+
 class DayCount(str, Enum):
     """Supported day-count conventions.
 
