@@ -7,6 +7,7 @@ distinguish engine errors from unrelated Python or numerical-library errors.
 from __future__ import annotations
 
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 
@@ -66,3 +67,27 @@ def require_date_range(
         )
 
     return start_date, end_date
+
+
+def require_decimal(value: Any, *, name: str = "value") -> Decimal:
+    """Return *value* as a finite :class:`decimal.Decimal`.
+
+    Strings and integers are exact. Floats are converted through their
+    shortest decimal representation so, for example, ``0.1`` becomes
+    ``Decimal("0.1")`` rather than the binary-float expansion.
+    """
+    if isinstance(value, bool):
+        raise TypeError(f"{name} must be a decimal-compatible value")
+    if isinstance(value, Decimal):
+        result = value
+    elif isinstance(value, (int, float, str)):
+        try:
+            result = Decimal(str(value))
+        except InvalidOperation:
+            raise ValueError(f"{name} must be a valid decimal number") from None
+    else:
+        raise TypeError(f"{name} must be a decimal-compatible value")
+
+    if not result.is_finite():
+        raise ValueError(f"{name} must be finite")
+    return result
