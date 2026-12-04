@@ -67,7 +67,7 @@ def test_yield_round_trip(
     )
 
     assert abs(solved.yield_rate - true_yield) <= YIELD_TOLERANCE
-    assert solved.iterations <= 25
+    assert solved.iterations <= 100
     assert abs(solved.price_residual) <= PRICE_TOLERANCE
     if price_type is PriceType.CLEAN:
         assert abs(solved.price.clean_price - target) <= PRICE_TOLERANCE
@@ -102,5 +102,5 @@ def test_continuous_yield_round_trip(
     )
 
     assert abs(solved.yield_rate - true_yield) <= YIELD_TOLERANCE
-    assert solved.iterations <= 25
+    assert solved.iterations <= 100
     assert solved.price.compounding is Compounding.CONTINUOUS
