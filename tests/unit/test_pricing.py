@@ -18,6 +18,7 @@ from bondengine.pricing import (
     build_cash_flows,
     price_from_yield,
 )
+from bondengine.validation import UnknownConventionError
 
 
 def make_bond(
@@ -65,6 +66,13 @@ def test_compounding_parse(
 
     assert parsed is expected
     assert parsed.periods_per_year == periods
+
+
+def test_compounding_string_and_non_string_parse() -> None:
+    assert str(Compounding.CONTINUOUS) == "Continuous"
+    assert Compounding.parse(Compounding.ANNUAL) is Compounding.ANNUAL
+    with pytest.raises(UnknownConventionError):
+        Compounding.parse(None)
 
 
 @pytest.mark.parametrize(

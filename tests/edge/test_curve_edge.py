@@ -237,3 +237,64 @@ def test_one_point_curve_is_valid() -> None:
 
     assert curve.zero_rate_at(1) == Decimal("0.06")
     assert curve.zero_rate_at(30) == Decimal("0.06")
+
+
+@pytest.mark.parametrize("value", [None, 1, object()])
+def test_interpolation_parse_rejects_non_strings(value: object) -> None:
+    with pytest.raises(UnknownConventionError):
+        InterpolationMethod.parse(value)
+
+
+def test_discrete_discount_factor_curve_round_trip() -> None:
+    curve = ZeroCurve.from_discount_factors(
+        date(2024, 1, 1),
+        [(1, "0.95")],
+        compounding=Compounding.SEMIANNUAL,
+    )
+
+    expected_rate = Decimal(2) * (
+        Decimal("0.95") ** (-Decimal(1) / Decimal(2)) - Decimal(1)
+    )
+    assert abs(curve.zero_rate_at(1) - expected_rate) < Decimal("1e-26")
+
+
+def test_forward_tenors_must_be_nonnegative() -> None:
+    curve = ZeroCurve.flat(date(2024, 1, 1), "0.05")
+
+    with pytest.raises(ValueError):
+        curve.forward_discount_factor_at(-1, 1)
+    with pytest.raises(ValueError):
+        curve.forward_rate_at(-1, 1)
+
+
+def test_equal_forward_dates_have_unit_discount_factor() -> None:
+    curve = ZeroCurve.flat(date(2024, 1, 1), "0.05")
+
+    assert curve.forward_discount_factor_on(
+        date(2025, 1, 1), date(2025, 1, 1)
+    ) == Decimal(1)
+
+
+def test_curve_price_per_100_properties() -> None:
+    bond = FixedRateBond(
+        issue_date=date(2022, 1, 1),
+        maturity_date=date(2024, 1, 1),
+        coupon_rate=Decimal("0.05"),
+        frequency=Frequency.SEMIANNUAL,
+        day_count=DayCount.ACT_365F,
+        face_value=Decimal("50"),
+    )
+    curve = ZeroCurve.flat(date(2022, 1, 1), "0.05")
+    result = price_from_curve(bond, date(2022, 1, 1), curve)
+
+    assert result.price == result.clean_price
+    assert result.clean_price_per_100 == (
+        result.clean_price / Decimal(50) * Decimal(100)
+    )
+    assert result.dirty_price_per_100 == (
+        result.dirty_price / Decimal(50) * Decimal(100)
+    )
+    assert result.accrued_interest_per_100 == (
+        result.accrued_interest / Decimal(50) * Decimal(100)
+    )
+

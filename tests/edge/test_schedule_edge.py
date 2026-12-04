@@ -78,6 +78,11 @@ def test_invalid_schedule_anchor_is_rejected(anchor: object) -> None:
         ScheduleAnchor.parse(anchor)
 
 
+def test_schedule_anchor_string_representation() -> None:
+    assert str(ScheduleAnchor.START) == "Start"
+    assert str(ScheduleAnchor.END) == "End"
+
+
 def test_end_of_month_flag_must_be_boolean() -> None:
     with pytest.raises(TypeError):
         generate_schedule(

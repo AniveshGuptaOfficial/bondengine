@@ -191,3 +191,13 @@ def test_fit_accepts_string_inputs() -> None:
     )
 
     assert abs(model.elasticity - 1) < Decimal("1e-24")
+
+
+def test_extreme_negative_log_intercept_raises_domain_error() -> None:
+    model = LogLinearDemand(
+        log_intercept=Decimal("-1e100"),
+        elasticity=Decimal(1),
+    )
+
+    with pytest.raises(DemandModelError):
+        model.quantity(1)

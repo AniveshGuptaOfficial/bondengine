@@ -60,6 +60,16 @@ def test_weekend_calendar() -> None:
     assert not WEEKEND_CALENDAR.is_business_day(date(2024, 1, 7))
 
 
+def test_next_and_previous_business_day_are_idempotent() -> None:
+    business_day = date(2024, 1, 5)
+
+    assert WEEKEND_CALENDAR.next_business_day(business_day) == business_day
+    assert (
+        WEEKEND_CALENDAR.previous_business_day(business_day)
+        == business_day
+    )
+
+
 def test_following_adjustment() -> None:
     assert WEEKEND_CALENDAR.adjust(
         date(2024, 1, 6), BusinessDayConvention.FOLLOWING

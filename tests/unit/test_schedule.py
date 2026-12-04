@@ -38,6 +38,7 @@ def test_frequency_parse_and_properties(
     parsed = Frequency.parse(text)
 
     assert parsed is expected
+    assert str(parsed) == expected.value
     assert parsed.months == months
     assert parsed.periods_per_year == 12 // months
 

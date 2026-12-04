@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from bondengine.batch import (
+    BatchPriceResult,
     BatchPricer,
     price_batch_from_curve,
     price_batch_from_yields,
@@ -205,3 +206,100 @@ def test_empty_scenario_vector_is_allowed() -> None:
     ).price_scenarios([])
 
     assert result.shape == (1, 0)
+
+
+def test_scalar_scenario_yield_is_broadcast() -> None:
+    result = price_batch_scenarios(
+        [make_bond()], date(2022, 1, 1), Decimal("0.05")
+    )
+
+    assert result.shape == (1, 1)
+    assert result.yields is not None
+    assert result.yields[0, 0] == 0.05
+
+
+def test_generator_yields_are_accepted() -> None:
+    result = price_batch_from_yields(
+        [make_bond()],
+        date(2022, 1, 1),
+        (value for value in [Decimal("0.05")]),
+    )
+
+    assert result.shape == (1,)
+    assert result.yields is not None
+    assert result.yields[0] == 0.05
+
+
+def valid_batch_result_kwargs() -> dict[str, object]:
+    return {
+        "clean_prices": np.array([100.0]),
+        "dirty_prices": np.array([100.0]),
+        "accrued_interest": np.array([0.0]),
+        "present_value_coupons": np.array([100.0]),
+        "present_value_principal": np.array([0.0]),
+        "yields": np.array([0.05]),
+        "settlements": (date(2022, 1, 1),),
+        "face_values": np.array([100.0]),
+        "compounding": (Compounding.SEMIANNUAL,),
+    }
+
+
+def test_batch_result_converts_list_inputs() -> None:
+    kwargs = valid_batch_result_kwargs()
+    for key in (
+        "clean_prices",
+        "dirty_prices",
+        "accrued_interest",
+        "present_value_coupons",
+        "present_value_principal",
+        "yields",
+        "face_values",
+    ):
+        kwargs[key] = list(kwargs[key])  # type: ignore[arg-type]
+    result = BatchPriceResult(**kwargs)  # type: ignore[arg-type]
+
+    assert result.clean_prices.shape == (1,)
+    assert result.yields is not None
+    assert result.yields.shape == (1,)
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "clean_prices",
+        "dirty_prices",
+        "present_value_coupons",
+        "present_value_principal",
+        "yields",
+    ],
+)
+def test_batch_result_price_shape_mismatch_is_rejected(
+    field: str,
+) -> None:
+    kwargs = valid_batch_result_kwargs()
+    kwargs[field] = np.array([100.0, 101.0])
+    with pytest.raises(ValueError):
+        BatchPriceResult(**kwargs)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("clean_prices", np.zeros((1, 1, 1))),
+        ("accrued_interest", np.zeros(2)),
+        ("face_values", np.zeros(2)),
+        ("settlements", (date(2022, 1, 1), date(2022, 1, 2))),
+        (
+            "compounding",
+            (Compounding.ANNUAL, Compounding.SEMIANNUAL),
+        ),
+    ],
+)
+def test_batch_result_metadata_shape_mismatch_is_rejected(
+    field: str, value: object
+) -> None:
+    kwargs = valid_batch_result_kwargs()
+    kwargs[field] = value
+    with pytest.raises(ValueError):
+        BatchPriceResult(**kwargs)  # type: ignore[arg-type]
+

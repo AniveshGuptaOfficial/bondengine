@@ -83,6 +83,7 @@ def test_model_helpers_and_revenue() -> None:
     assert model.elasticity_at(75) == Decimal("1.5")
     assert model.slope == -Decimal("1.5")
     assert model.scale == model.log_intercept.exp()
+    assert model.price_for_quantity(150) == model.price(150)
 
 
 def test_price_and_quantity_are_inverse() -> None:

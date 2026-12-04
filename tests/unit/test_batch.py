@@ -249,7 +249,7 @@ def test_curve_batch_supports_linear_zero_interpolation() -> None:
         date(2021, 1, 1),
         [(1, "0.04"), (2, "0.05"), (5, "0.06")],
         interpolation=InterpolationMethod.LINEAR_ZERO,
-        compounding=Compounding.CONTINUOUS,
+        compounding=Compounding.SEMIANNUAL,
     )
     result = price_batch_from_curve(make_bonds(), SETTLEMENTS, curve)
 
