@@ -1,0 +1,156 @@
+# BondEngine Web Calculator
+
+A single-bond dashboard that wraps the existing Python `bondengine` with a
+FastAPI API and a React/Vite/Recharts frontend.
+
+The browser never re-implements bond formulas. All prices, yields, accrued
+interest, schedules, and risk metrics come from the Decimal reference engine.
+Decimal values cross the API as strings.
+
+## What it includes
+
+- Fixed-rate bullet bond inputs: dates, coupon, frequency, day count, face
+  value, currency, business-day convention, schedule anchor, EOM, and explicit
+  holidays.
+- Price-from-yield and yield-from-price modes.
+- Clean price, dirty price, accrued interest, yield, PV split, and solver
+  diagnostics.
+- Macaulay duration, modified duration, convexity, DV01, and 1 bp scenarios.
+- Price/yield curve, cash-flow profile, and present-value split charts.
+- Full coupon schedule with payment dates and stub flags.
+- Responsive dark dashboard with loading, error, and warning states.
+
+## Architecture
+
+```text
+React + TypeScript + Vite + Recharts
+                |
+                |  POST /api/v1/calculate
+                v
+          FastAPI adapter
+                |
+                v
+   bondengine Decimal reference path
+```
+
+The FastAPI layer lives in `web/backend`. The frontend lives in
+`web/frontend`. The Vite dev server proxies `/api` to `127.0.0.1:8000`.
+
+## Prerequisites
+
+- Python 3.11+ with the repository virtual environment.
+- Node.js 18+ and npm.
+
+## Run locally
+
+From `cmd` in the repository root:
+
+```bat
+.venv\Scripts\python.exe -m pip install -r web\backend\requirements.txt
+cd web\frontend
+npm install
+```
+
+Start the API in one terminal:
+
+```bat
+.venv\Scripts\python.exe -m uvicorn web.backend.app.main:app --reload --port 8000
+```
+
+Start the frontend in another terminal:
+
+```bat
+cd web\frontend
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>. Interactive API documentation is available at
+<http://127.0.0.1:8000/docs>.
+
+## Tests and build
+
+```bat
+.venv\Scripts\python.exe -m pytest -q web\backend\tests
+cd web\frontend
+npm run build
+```
+
+The backend suite covers pricing, yield recovery, accrued interest, schedules,
+holiday adjustment, chart series, and validation errors. The frontend build
+runs the TypeScript compiler before Vite bundles the app.
+
+## API
+
+### `POST /api/v1/calculate`
+
+```json
+{
+  "bond": {
+    "issue_date": "2022-01-01",
+    "maturity_date": "2032-01-01",
+    "coupon_rate": "0.06",
+    "frequency": "Semi-Annual",
+    "day_count": "30/360 Bond Basis",
+    "face_value": "100",
+    "currency": "USD",
+    "business_day_convention": "Unadjusted",
+    "end_of_month": true,
+    "anchor": "End",
+    "holidays": []
+  },
+  "settlement": "2022-04-01",
+  "mode": "yield",
+  "yield_rate": "0.06",
+  "price": null,
+  "price_type": "clean",
+  "compounding": null
+}
+```
+
+The response includes:
+
+- `bond`: normalized bond profile.
+- `schedule`: coupon periods and payment dates.
+- `price`: clean, dirty, accrued, PV components, and solver diagnostics.
+- `risk`: duration, convexity, and DV01 metrics.
+- `charts`: price/yield points, cash-flow points, and PV breakdown.
+- `assumptions` and `warnings`: audit-friendly notes.
+
+### `POST /api/v1/schedule`
+
+Returns the bond profile and coupon schedule without pricing.
+
+### `GET /api/v1/health`
+
+Returns the API status and version.
+
+## Docker
+
+From the repository root:
+
+```bat
+docker compose -f web\docker-compose.yml up --build
+```
+
+Open <http://127.0.0.1:8080>. The frontend container serves the built app and
+proxies `/api` to the backend container.
+
+## Scope
+
+This first version is intentionally a single-bond calculator. Curve
+visualization, scenario matrices, CSV batch pricing, and portfolio aggregation
+are deferred to a later phase. Those features already exist in the Python
+engine and can be exposed as additional API endpoints without changing the
+frontend architecture.
+
+## Notes
+
+- `30/360` is ISDA Bond Basis; NASD/SIA end-of-February rules are not applied.
+- Accrual dates are unadjusted; payment dates use the selected business-day
+  convention.
+- Clean price equals dirty price minus accrued interest; ex-coupon trading is
+  not modelled.
+- Holidays are explicit. No country calendar is inferred.
+- Set `VITE_API_BASE` when the API is served from a different origin.
+- The API allows the local Vite development origins by default. Add production
+  origins to `CORSMiddleware` in `web/backend/app/main.py` if needed.
