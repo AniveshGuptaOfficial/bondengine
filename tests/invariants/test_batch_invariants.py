@@ -199,3 +199,31 @@ def test_price_scales_linearly_with_face_value(
         rtol=1e-12,
         atol=1e-10,
     )
+
+
+@given(
+    settlement=SETTLEMENT_STRATEGY,
+    spreads=st.lists(
+        st.decimals(
+            min_value=Decimal("-0.02"),
+            max_value=Decimal("0.06"),
+            places=4,
+        ),
+        min_size=len(BONDS),
+        max_size=len(BONDS),
+    ),
+)
+@settings(max_examples=80, deadline=None)
+def test_curve_batch_with_spread_matches_decimal_reference(
+    settlement: date,
+    spreads: list[Decimal],
+) -> None:
+    result = BatchPricer(BONDS, settlement).price_from_curve(
+        CURVE, spread=spreads
+    )
+
+    assert result.shape == (len(BONDS),)
+    for index, (bond, spread) in enumerate(zip(BONDS, spreads)):
+        exact = price_from_curve(bond, settlement, CURVE, spread=spread)
+        assert_price_close(result.clean_prices[index], exact.clean_price)
+        assert_price_close(result.dirty_prices[index], exact.dirty_price)

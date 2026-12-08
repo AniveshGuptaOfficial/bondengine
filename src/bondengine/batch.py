@@ -353,12 +353,20 @@ class BatchPricer:
         compounding_values = _parse_compounding(
             bond_values, compounding
         )
-        compiled = tuple(
-            _compile_bond(bond, settlement, convention)
-            for bond, settlement, convention in zip(
-                bond_values, settlement_values, compounding_values
-            )
-        )
+        compile_cache: dict[
+            tuple[FixedRateBond, date, Compounding], _CompiledBond
+        ] = {}
+        compiled_list: list[_CompiledBond] = []
+        for bond, settlement, convention in zip(
+            bond_values, settlement_values, compounding_values
+        ):
+            cache_key = (bond, settlement, convention)
+            item = compile_cache.get(cache_key)
+            if item is None:
+                item = _compile_bond(bond, settlement, convention)
+                compile_cache[cache_key] = item
+            compiled_list.append(item)
+        compiled = tuple(compiled_list)
 
         max_cash_flows = max(
             (len(item.times) for item in compiled), default=0
@@ -603,15 +611,70 @@ class BatchPricer:
         prepared, _ = self._prepare_yields(yields, scenarios=True)
         return self._price_matrix(prepared, squeeze=False)
 
-    def price_from_curve(self, curve: ZeroCurve) -> BatchPriceResult:
+    def _prepare_spreads(self, spread: object) -> np.ndarray:
+        if isinstance(spread, (bool, np.bool_)):
+            raise TypeError("spread must be numeric values")
+        if isinstance(spread, np.ndarray):
+            if np.issubdtype(spread.dtype, np.bool_):
+                raise TypeError("spread must be numeric values")
+            try:
+                array = np.asarray(spread, dtype=np.float64)
+            except (TypeError, ValueError) as exc:
+                raise TypeError("spread must be numeric values") from exc
+        elif isinstance(spread, (str, bytes)):
+            try:
+                array = np.asarray(float(spread), dtype=np.float64)
+            except (TypeError, ValueError) as exc:
+                raise TypeError("spread must be numeric values") from exc
+        elif hasattr(spread, "__iter__"):
+            spread_items = tuple(spread)
+            if any(
+                isinstance(item, (bool, np.bool_)) for item in spread_items
+            ):
+                raise TypeError("spread must be numeric values")
+            try:
+                array = np.asarray(spread_items, dtype=np.float64)
+            except (TypeError, ValueError) as exc:
+                raise TypeError("spread must be numeric values") from exc
+        else:
+            try:
+                array = np.asarray(spread, dtype=np.float64)
+            except (TypeError, ValueError) as exc:
+                raise TypeError("spread must be numeric values") from exc
+
+        bond_count = len(self._bonds)
+        if array.ndim == 0:
+            array = np.full((bond_count,), float(array), dtype=np.float64)
+        elif array.ndim == 1:
+            if array.size != bond_count:
+                raise ValueError(
+                    "a one-dimensional spread array must have one "
+                    "value per bond"
+                )
+        else:
+            raise ValueError(
+                "spread must be a scalar or one-dimensional array"
+            )
+
+        if not np.all(np.isfinite(array)):
+            raise ValueError("spread must be finite")
+        return array
+
+    def price_from_curve(
+        self,
+        curve: ZeroCurve,
+        spread: object = 0.0,
+    ) -> BatchPriceResult:
         """Price every bond by discounting its flows on ``curve``.
 
         Discounting is forward from each bond's settlement date, matching
-        :func:`bondengine.curve.price_from_curve`. The curve reference date
-        must not be later than any settlement.
+        :func:`bondengine.curve.price_from_curve`. ``spread`` is an optional
+        scalar or per-bond parallel continuous zero-rate spread in decimal
+        units. The curve reference date must not be later than any settlement.
         """
         if not isinstance(curve, ZeroCurve):
             raise TypeError("curve must be a ZeroCurve")
+        spread_array = self._prepare_spreads(spread)
         for settlement in self._settlements:
             if settlement < curve.reference_date:
                 raise InvalidDateRangeError(
@@ -656,6 +719,18 @@ class BatchPricer:
         discount_factors = (
             payment_discounts / settlement_discounts[:, None]
         )
+        if np.any(spread_array != 0.0):
+            with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+                discount_factors = discount_factors * np.exp(
+                    -spread_array[:, None]
+                    * (payment_tenors - settlement_tenors[:, None])
+                )
+        if not np.all(
+            np.isfinite(np.where(self._mask, discount_factors, 1.0))
+        ):
+            raise ValueError(
+                "batch curve pricing produced non-finite discount factors"
+            )
 
         present_value_coupons = np.sum(
             np.where(
@@ -731,6 +806,7 @@ def price_batch_from_curve(
     settlements: date | Iterable[date],
     curve: ZeroCurve,
     *,
+    spread: object = 0.0,
     compounding: (
         Compounding | str | Sequence[Compounding | str] | None
     ) = None,
@@ -738,7 +814,7 @@ def price_batch_from_curve(
     """Convenience wrapper for curve pricing with :class:`BatchPricer`."""
     return BatchPricer(
         bonds, settlements, compounding=compounding
-    ).price_from_curve(curve)
+    ).price_from_curve(curve, spread=spread)
 
 
 price_batch = price_batch_from_yields

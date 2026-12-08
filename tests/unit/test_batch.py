@@ -299,3 +299,38 @@ def test_batch_pricer_exposes_inputs() -> None:
         or convention is Compounding.QUARTERLY
         for convention in pricer.compounding
     )
+
+
+def test_curve_batch_scalar_and_vector_spread_match_decimal() -> None:
+    curve = ZeroCurve.from_rates(
+        date(2021, 1, 1),
+        [(1, "0.04"), (2, "0.05"), (5, "0.06")],
+        interpolation=InterpolationMethod.LOG_LINEAR_DISCOUNT,
+    )
+    bonds = make_bonds()
+
+    scalar_result = price_batch_from_curve(
+        bonds, SETTLEMENTS, curve, spread="0.0125"
+    )
+    for index, (bond, settlement) in enumerate(zip(bonds, SETTLEMENTS)):
+        exact = price_from_curve(
+            bond, settlement, curve, spread=Decimal("0.0125")
+        )
+        assert abs(
+            scalar_result.clean_prices[index] - float(exact.clean_price)
+        ) < 1e-10
+
+    per_bond_spreads = [Decimal("-0.005"), Decimal("0"), Decimal("0.02")]
+    vector_result = price_batch_from_curve(
+        bonds, SETTLEMENTS, curve, spread=per_bond_spreads
+    )
+    for index, (bond, settlement, spread) in enumerate(
+        zip(bonds, SETTLEMENTS, per_bond_spreads)
+    ):
+        exact = price_from_curve(bond, settlement, curve, spread=spread)
+        assert abs(
+            vector_result.clean_prices[index] - float(exact.clean_price)
+        ) < 1e-10
+        assert abs(
+            vector_result.dirty_prices[index] - float(exact.dirty_price)
+        ) < 1e-10

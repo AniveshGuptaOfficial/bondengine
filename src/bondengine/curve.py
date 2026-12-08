@@ -602,6 +602,7 @@ class CurvePriceResult:
     present_value_coupons: Decimal
     present_value_principal: Decimal
     cash_flows: tuple[PricedCashFlow, ...]
+    spread: Decimal = Decimal(0)
 
     @property
     def price(self) -> Decimal:
@@ -624,11 +625,18 @@ def price_from_curve(
     bond: FixedRateBond,
     settlement: date,
     curve: ZeroCurve,
+    spread: Decimal | int | float | str = Decimal(0),
 ) -> CurvePriceResult:
-    """Price a bond by discounting each cash flow on ``curve``."""
+    """Price a bond by discounting each cash flow on ``curve``.
+
+    ``spread`` is a parallel continuous zero-rate spread (in decimal units,
+    e.g. ``Decimal("0.01")`` for 100 bps) applied over the curve's day-count
+    period from ``settlement`` to each payment date.
+    """
     if not isinstance(curve, ZeroCurve):
         raise TypeError("curve must be a ZeroCurve")
     settlement_date = require_date(settlement, name="settlement")
+    spread_value = require_decimal(spread, name="spread")
     if settlement_date < curve.reference_date:
         raise InvalidDateRangeError(
             "settlement must not be earlier than curve reference_date"
@@ -641,6 +649,7 @@ def price_from_curve(
         priced_flows = []
         present_value_coupons = Decimal(0)
         present_value_principal = Decimal(0)
+        settlement_tenor = curve.tenor_on(settlement_date)
 
         for flow in undiscounted_flows:
             years = calculate_year_fraction(
@@ -649,6 +658,20 @@ def price_from_curve(
             discount_factor = curve.forward_discount_factor_on(
                 settlement_date, flow.payment_date
             )
+            if spread_value != 0:
+                curve_period = (
+                    curve.tenor_on(flow.payment_date) - settlement_tenor
+                )
+                try:
+                    discount_factor *= (-spread_value * curve_period).exp()
+                except DecimalException as exc:
+                    raise CurveError(
+                        "could not apply spread to discount factor"
+                    ) from exc
+                if not discount_factor.is_finite() or discount_factor <= 0:
+                    raise CurveError(
+                        "curve produced a non-positive discount factor"
+                    )
             coupon_value = flow.coupon * discount_factor
             principal_value = flow.principal * discount_factor
             present_value = coupon_value + principal_value
@@ -679,4 +702,5 @@ def price_from_curve(
             present_value_coupons=present_value_coupons,
             present_value_principal=present_value_principal,
             cash_flows=tuple(priced_flows),
+            spread=spread_value,
         )

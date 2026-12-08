@@ -314,3 +314,42 @@ def test_flat_curve_constructor_accepts_string_rate() -> None:
 def test_curve_error_is_domain_error() -> None:
     with pytest.raises(CurveError):
         ZeroCurve.from_rates(date(2024, 1, 1), [])
+
+
+def test_price_from_curve_with_spread_matches_shifted_continuous_curve() -> None:
+    bond = make_bond()
+    settlement = date(2022, 4, 1)
+    base_curve = ZeroCurve.from_rates(
+        date(2022, 1, 1),
+        [(1, "0.04"), (2, "0.05"), (3, "0.055")],
+    )
+    spread = Decimal("0.015")
+    shifted_curve = ZeroCurve.from_rates(
+        date(2022, 1, 1),
+        [(1, "0.055"), (2, "0.065"), (3, "0.070")],
+    )
+
+    spread_result = price_from_curve(bond, settlement, base_curve, spread=spread)
+    shifted_result = price_from_curve(bond, settlement, shifted_curve)
+
+    assert spread_result.spread == spread
+    assert abs(
+        spread_result.clean_price - shifted_result.clean_price
+    ) < Decimal("1e-24")
+    assert abs(
+        spread_result.dirty_price - shifted_result.dirty_price
+    ) < Decimal("1e-24")
+    assert spread_result.accrued_interest == shifted_result.accrued_interest
+
+
+def test_price_from_curve_zero_spread_matches_default() -> None:
+    bond = make_bond()
+    settlement = date(2022, 4, 1)
+    curve = ZeroCurve.flat(date(2022, 1, 1), Decimal("0.05"))
+
+    default_result = price_from_curve(bond, settlement, curve)
+    zero_spread_result = price_from_curve(
+        bond, settlement, curve, spread=Decimal(0)
+    )
+
+    assert zero_spread_result == default_result

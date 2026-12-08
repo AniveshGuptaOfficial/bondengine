@@ -298,3 +298,25 @@ def test_curve_price_per_100_properties() -> None:
         result.accrued_interest / Decimal(50) * Decimal(100)
     )
 
+
+@pytest.mark.parametrize(
+    "bad_spread",
+    ["nan", "inf", "-inf", True, "not-a-number", None],
+)
+def test_price_from_curve_rejects_invalid_spread(bad_spread: object) -> None:
+    bond = make_bond()
+    curve = ZeroCurve.flat(date(2022, 1, 1), "0.05")
+
+    with pytest.raises((TypeError, ValueError)):
+        price_from_curve(
+            bond, date(2022, 4, 1), curve, spread=bad_spread  # type: ignore[arg-type]
+        )
+
+
+def test_price_from_curve_rejects_overflowing_negative_spread() -> None:
+    bond = make_bond()
+    curve = ZeroCurve.flat(date(2022, 1, 1), "0.05")
+
+    with pytest.raises(CurveError):
+        price_from_curve(bond, date(2022, 4, 1), curve, spread="-1e12")
+

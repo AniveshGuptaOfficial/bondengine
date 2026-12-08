@@ -303,3 +303,27 @@ def test_batch_result_metadata_shape_mismatch_is_rejected(
     with pytest.raises(ValueError):
         BatchPriceResult(**kwargs)  # type: ignore[arg-type]
 
+
+@pytest.mark.parametrize(
+    ("bad_spread", "expected_error"),
+    [
+        (True, TypeError),
+        ([False, True], TypeError),
+        ("not-a-number", TypeError),
+        ([0.01], ValueError),
+        ([0.01, 0.02, 0.03], ValueError),
+        ([[0.01, 0.02]], ValueError),
+        (float("nan"), ValueError),
+        ([0.01, float("inf")], ValueError),
+    ],
+)
+def test_batch_curve_rejects_invalid_spread(
+    bad_spread: object, expected_error: type[Exception]
+) -> None:
+    bonds = (make_bond(), make_bond(face_value=Decimal("200")))
+    curve = ZeroCurve.flat(date(2022, 1, 1), "0.05")
+    pricer = BatchPricer(bonds, date(2022, 4, 1))
+
+    with pytest.raises(expected_error):
+        pricer.price_from_curve(curve, spread=bad_spread)
+

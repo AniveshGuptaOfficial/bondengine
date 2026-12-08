@@ -228,3 +228,34 @@ def test_curve_price_components_and_date_lookups(
     assert curve.discount_factor_on(
         lookup_date
     ) == curve.discount_factor_at(tenor)
+
+
+@given(
+    settlement=st.dates(
+        min_value=REFERENCE_DATE, max_value=date(2029, 12, 31)
+    ),
+    low_spread=st.decimals(
+        min_value=Decimal("-0.02"), max_value=Decimal("0.04"), places=4
+    ),
+    delta_spread=st.decimals(
+        min_value=Decimal("0.0001"), max_value=Decimal("0.05"), places=4
+    ),
+)
+@settings(max_examples=80, deadline=None)
+def test_price_from_curve_decreases_strictly_with_spread(
+    settlement: date,
+    low_spread: Decimal,
+    delta_spread: Decimal,
+) -> None:
+    curve = ZeroCurve.from_rates(
+        REFERENCE_DATE,
+        [(1, "0.04"), (3, "0.05"), (7, "0.06")],
+    )
+    high_spread = low_spread + delta_spread
+
+    low_result = price_from_curve(BOND, settlement, curve, spread=low_spread)
+    high_result = price_from_curve(BOND, settlement, curve, spread=high_spread)
+
+    assert high_result.dirty_price < low_result.dirty_price
+    assert high_result.clean_price < low_result.clean_price
+    assert high_result.accrued_interest == low_result.accrued_interest
