@@ -1,0 +1,16 @@
+.git
+.gitignore
+.gitattributes
+.venv
+.benchmarks
+.coverage
+.hypothesis
+.pytest_cache
+__pycache__
+*.py[cod]
+data
+scripts
+structure.txt
+web/frontend/node_modules
+web/frontend/dist
+web/frontend/.vite
