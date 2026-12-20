@@ -3,6 +3,8 @@
 A single-bond dashboard that wraps the existing Python `bondengine` with a
 FastAPI API and a React/Vite/Recharts frontend.
 
+**Live app:** <https://bondengine-app.onrender.com>
+
 The browser never re-implements bond formulas. All prices, yields, accrued
 interest, schedules, and risk metrics come from the Decimal reference engine.
 Decimal values cross the API as strings.
@@ -147,12 +149,13 @@ for client-side routes. Unknown `/api/*` paths still return 404. Set
 - Docker build from `web/Dockerfile` at the repository root.
 - Health check at `/api/v1/health`.
 - Automatic deploys from `main`.
-- Public HTTPS `onrender.com` URL. Free services sleep after 15 idle minutes and
-  wake in about a minute.
+- Public HTTPS URL at <https://bondengine-app.onrender.com>. Free services sleep
+  after 15 idle minutes and wake in about a minute.
 
 To deploy, open the Render Dashboard, choose **New → Blueprint**, connect the
 `AniveshGuptaOfficial/bondengine` repository, and apply the `bondengine-app`
-service. No environment variables or databases are required.
+service with existing resources set to **Adopt** (so the service keeps its exact
+name). No environment variables or databases are required.
 
 ## Docker Compose
 

@@ -3,6 +3,8 @@
 A high-precision fixed-rate bond pricing, yield-solving, risk, curve, demand, and
 vectorised batch engine in Python 3.12 with a FastAPI + React web dashboard.
 
+**Live dashboard:** <https://bondengine-app.onrender.com>
+
 The reference path uses Python `Decimal` throughout at 28-digit precision. A
 separate NumPy path compiles cash flows once and prices large portfolios in
 `float64`, with results checked against the Decimal reference in the test suite
@@ -104,10 +106,11 @@ public deployment. FastAPI serves both the API and the built React frontend, so
 there is one HTTPS URL and no cross-origin API setup.
 
 In the Render Dashboard, choose **New → Blueprint**, connect this repository, and
-apply the `bondengine-app` service. Render builds `web/Dockerfile`, checks
-`/api/v1/health`, and publishes an `onrender.com` URL. The free plan sleeps after
-15 minutes without traffic and wakes in about a minute. See `web/README.md` for
-local production-image commands and deployment notes.
+apply the `bondengine-app` service with existing resources set to **Adopt** so
+Render keeps the exact service name. Render builds `web/Dockerfile`, checks
+`/api/v1/health`, and publishes <https://bondengine-app.onrender.com>. The free
+plan sleeps after 15 minutes without traffic and wakes in about a minute. See
+`web/README.md` for local production-image commands and deployment notes.
 
 ## Make targets
 
