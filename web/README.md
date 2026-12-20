@@ -157,13 +157,13 @@ To deploy, open the Render Dashboard, choose **New → Blueprint**, connect the
 service with existing resources set to **Adopt** (so the service keeps its exact
 name). No environment variables or databases are required.
 
-The `.github/workflows/keepalive.yml` workflow pings `/api/v1/health` every five
-minutes to keep the free Render instance from spinning down. GitHub disables
-scheduled workflows after 60 days without repository activity, so push a commit
-periodically or run the workflow manually if needed. Keeping a free service
-awake around the clock uses up to 744 of the workspace's 750 monthly free
-instance hours, leaving very little for other free services in the same Render
-workspace.
+When running on Render, the FastAPI lifespan starts a background task that
+pings the public `/api/v1/health` endpoint every five minutes to keep the free
+instance from spinning down. Set `BONDENGINE_KEEPALIVE_DISABLED=true` to turn it
+off, or override `BONDENGINE_KEEPALIVE_INTERVAL_SECONDS` (default `300`).
+Keeping a free service awake around the clock uses up to 744 of the workspace's
+750 monthly free instance hours, leaving very little for other free services in
+the same Render workspace.
 
 ## Docker Compose
 

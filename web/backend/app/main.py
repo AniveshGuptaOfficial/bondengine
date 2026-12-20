@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 import os
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -18,6 +23,11 @@ from fastapi.staticfiles import StaticFiles
 
 from bondengine.validation import BondEngineError
 
+from .keepalive import (
+    keepalive_interval_seconds,
+    resolve_keepalive_url,
+    run_keepalive,
+)
 from .schemas import (
     CalculateRequest,
     CalculateResponse,
@@ -27,6 +37,7 @@ from .schemas import (
 )
 from .service import calculate, schedule
 
+logger = logging.getLogger(__name__)
 VERSION = "1.0.0"
 
 DEV_ORIGINS = [
@@ -53,11 +64,42 @@ def _resolve_frontend_dir(static_dir: Path | None) -> Path | None:
     return candidate
 
 
+@asynccontextmanager
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    keepalive_url = resolve_keepalive_url()
+    keepalive_task: asyncio.Task[None] | None = None
+    stop_event = asyncio.Event()
+    if keepalive_url is not None:
+        interval = keepalive_interval_seconds()
+        logger.info(
+            "Render keep-alive enabled for %s every %ss",
+            keepalive_url,
+            interval,
+        )
+        keepalive_task = asyncio.create_task(
+            run_keepalive(
+                keepalive_url,
+                interval_seconds=interval,
+                stop_event=stop_event,
+            ),
+            name="bondengine-keepalive",
+        )
+    try:
+        yield
+    finally:
+        if keepalive_task is not None:
+            stop_event.set()
+            keepalive_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await keepalive_task
+
+
 def create_app(static_dir: Path | None = None) -> FastAPI:
     """Create the API app, optionally serving a built frontend bundle."""
     app = FastAPI(
         title="BondEngine API",
         version=VERSION,
+        lifespan=_lifespan,
         description=(
             "High-precision fixed-rate bond pricing, yield solving, risk, "
             "schedules, and chart-ready series."
