@@ -108,9 +108,10 @@ there is one HTTPS URL and no cross-origin API setup.
 In the Render Dashboard, choose **New → Blueprint**, connect this repository, and
 apply the `bondengine-app` service with existing resources set to **Adopt** so
 Render keeps the exact service name. Render builds `web/Dockerfile`, checks
-`/api/v1/health`, and publishes <https://bondengine-app.onrender.com>. The free
-plan sleeps after 15 minutes without traffic and wakes in about a minute. See
-`web/README.md` for local production-image commands and deployment notes.
+`/api/v1/health`, and publishes <https://bondengine-app.onrender.com>. A GitHub
+Actions keep-alive workflow pings the health endpoint every five minutes so the
+free instance stays warm. See `web/README.md` for local production-image
+commands and deployment notes.
 
 ## Make targets
 
