@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: bondengine
+    name: bondengine-app
     runtime: docker
     plan: free
     region: singapore

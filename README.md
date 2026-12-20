@@ -104,7 +104,7 @@ public deployment. FastAPI serves both the API and the built React frontend, so
 there is one HTTPS URL and no cross-origin API setup.
 
 In the Render Dashboard, choose **New → Blueprint**, connect this repository, and
-apply the `bondengine` service. Render builds `web/Dockerfile`, checks
+apply the `bondengine-app` service. Render builds `web/Dockerfile`, checks
 `/api/v1/health`, and publishes an `onrender.com` URL. The free plan sleeps after
 15 minutes without traffic and wakes in about a minute. See `web/README.md` for
 local production-image commands and deployment notes.

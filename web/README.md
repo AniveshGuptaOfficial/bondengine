@@ -151,8 +151,8 @@ for client-side routes. Unknown `/api/*` paths still return 404. Set
   wake in about a minute.
 
 To deploy, open the Render Dashboard, choose **New → Blueprint**, connect the
-`AniveshGuptaOfficial/bondengine` repository, and apply the `bondengine` service.
-No environment variables or databases are required.
+`AniveshGuptaOfficial/bondengine` repository, and apply the `bondengine-app`
+service. No environment variables or databases are required.
 
 ## Docker Compose
 
