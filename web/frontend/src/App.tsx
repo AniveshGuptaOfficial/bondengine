@@ -90,7 +90,7 @@ export default function App() {
 
       <footer className="app-footer">
         <span>
-          Exact Decimal reference path · NumPy batch engine · 505 engine tests
+          Exact Decimal reference path · NumPy batch engine · 525 engine tests
           · 11 API tests
         </span>
         <span>

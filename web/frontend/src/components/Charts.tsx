@@ -154,6 +154,7 @@ export function Charts({ result }: ChartsProps) {
               strokeWidth={2.5}
               dot={false}
               activeDot={{ r: 4 }}
+              isAnimationActive={false}
             />
             <Line
               type="monotone"
@@ -163,6 +164,7 @@ export function Charts({ result }: ChartsProps) {
               strokeDasharray="6 5"
               dot={false}
               activeDot={{ r: 4 }}
+              isAnimationActive={false}
             />
           </LineChart>
         </ResponsiveContainer>
@@ -207,12 +209,14 @@ export function Charts({ result }: ChartsProps) {
               stackId="flows"
               fill="#2dd4bf"
               radius={[4, 4, 0, 0]}
+              isAnimationActive={false}
             />
             <Bar
               dataKey="principal"
               stackId="flows"
               fill="#60a5fa"
               radius={[4, 4, 0, 0]}
+              isAnimationActive={false}
             />
           </BarChart>
         </ResponsiveContainer>
@@ -235,6 +239,7 @@ export function Charts({ result }: ChartsProps) {
               paddingAngle={4}
               stroke="#07111f"
               strokeWidth={3}
+              isAnimationActive={false}
             >
               <Cell fill="#2dd4bf" />
               <Cell fill="#60a5fa" />
