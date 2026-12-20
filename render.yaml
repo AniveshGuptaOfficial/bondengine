@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: bondengine
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeploy: true

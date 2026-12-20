@@ -91,7 +91,7 @@ export default function App() {
       <footer className="app-footer">
         <span>
           Exact Decimal reference path · NumPy batch engine · 525 engine tests
-          · 11 API tests
+          · 13 API tests
         </span>
         <span>
           Prices are shown in face-value units. Not investment advice.

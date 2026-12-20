@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -10,9 +11,10 @@ SRC = REPO_ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from bondengine.validation import BondEngineError
 
@@ -27,72 +29,127 @@ from .service import calculate, schedule
 
 VERSION = "1.0.0"
 
-app = FastAPI(
-    title="BondEngine API",
-    version=VERSION,
-    description=(
-        "High-precision fixed-rate bond pricing, yield solving, risk, "
-        "schedules, and chart-ready series."
-    ),
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-    ],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+DEV_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+]
 
 
-@app.exception_handler(BondEngineError)
-async def bond_engine_error_handler(
-    request: Request, exc: BondEngineError
-) -> JSONResponse:
-    return JSONResponse(status_code=400, content={"detail": str(exc)})
+def _resolve_frontend_dir(static_dir: Path | None) -> Path | None:
+    if static_dir is None:
+        configured = os.environ.get("BONDENGINE_STATIC_DIR")
+        candidate = (
+            Path(configured)
+            if configured
+            else REPO_ROOT / "web" / "frontend" / "dist"
+        )
+    else:
+        candidate = static_dir
+    candidate = candidate.resolve()
+    if not (candidate / "index.html").is_file():
+        return None
+    return candidate
 
 
-@app.exception_handler(ValueError)
-async def value_error_handler(
-    request: Request, exc: ValueError
-) -> JSONResponse:
-    return JSONResponse(status_code=400, content={"detail": str(exc)})
+def create_app(static_dir: Path | None = None) -> FastAPI:
+    """Create the API app, optionally serving a built frontend bundle."""
+    app = FastAPI(
+        title="BondEngine API",
+        version=VERSION,
+        description=(
+            "High-precision fixed-rate bond pricing, yield solving, risk, "
+            "schedules, and chart-ready series."
+        ),
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=DEV_ORIGINS,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    frontend_dir = _resolve_frontend_dir(static_dir)
+    if frontend_dir is not None:
+        assets_dir = frontend_dir / "assets"
+        if assets_dir.is_dir():
+            app.mount(
+                "/assets",
+                StaticFiles(directory=assets_dir),
+                name="assets",
+            )
+
+    @app.exception_handler(BondEngineError)
+    async def bond_engine_error_handler(
+        request: Request, exc: BondEngineError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+    @app.exception_handler(ValueError)
+    async def value_error_handler(
+        request: Request, exc: ValueError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+    @app.exception_handler(TypeError)
+    async def type_error_handler(
+        request: Request, exc: TypeError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+    @app.get("/", include_in_schema=False, response_model=None)
+    def root() -> FileResponse | dict[str, str]:
+        if frontend_dir is not None:
+            return FileResponse(frontend_dir / "index.html")
+        return {
+            "name": "BondEngine API",
+            "version": VERSION,
+            "docs": "/docs",
+            "health": "/api/v1/health",
+        }
+
+    @app.get("/api/v1/health", response_model=HealthResponse)
+    def health() -> HealthResponse:
+        return HealthResponse(status="ok", version=VERSION)
+
+    @app.post("/api/v1/calculate", response_model=CalculateResponse)
+    def calculate_bond(request: CalculateRequest) -> CalculateResponse:
+        return calculate(request)
+
+    @app.post("/api/v1/schedule", response_model=ScheduleResponse)
+    def calculate_schedule(
+        request: ScheduleRequest,
+    ) -> ScheduleResponse:
+        return schedule(request)
+
+    if frontend_dir is not None:
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def frontend(full_path: str) -> FileResponse:
+            if (
+                full_path == "api"
+                or full_path.startswith("api/")
+                or full_path in {"docs", "redoc", "openapi.json"}
+                or full_path.startswith(("docs/", "redoc/"))
+            ):
+                raise HTTPException(status_code=404, detail="Not Found")
+
+            candidate = (frontend_dir / full_path).resolve()
+            if (
+                candidate.is_relative_to(frontend_dir)
+                and candidate.is_file()
+            ):
+                return FileResponse(candidate)
+
+            if "." in Path(full_path).name:
+                raise HTTPException(status_code=404, detail="Not Found")
+
+            return FileResponse(frontend_dir / "index.html")
+
+    return app
 
 
-@app.exception_handler(TypeError)
-async def type_error_handler(
-    request: Request, exc: TypeError
-) -> JSONResponse:
-    return JSONResponse(status_code=400, content={"detail": str(exc)})
-
-
-@app.get("/", include_in_schema=False)
-def root() -> dict[str, str]:
-    return {
-        "name": "BondEngine API",
-        "version": VERSION,
-        "docs": "/docs",
-        "health": "/api/v1/health",
-    }
-
-
-@app.get("/api/v1/health", response_model=HealthResponse)
-def health() -> HealthResponse:
-    return HealthResponse(status="ok", version=VERSION)
-
-
-@app.post("/api/v1/calculate", response_model=CalculateResponse)
-def calculate_bond(request: CalculateRequest) -> CalculateResponse:
-    return calculate(request)
-
-
-@app.post("/api/v1/schedule", response_model=ScheduleResponse)
-def calculate_schedule(
-    request: ScheduleRequest,
-) -> ScheduleResponse:
-    return schedule(request)
+app = create_app()

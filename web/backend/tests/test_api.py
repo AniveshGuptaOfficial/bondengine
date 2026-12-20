@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from web.backend.app.main import app
+from web.backend.app.main import app, create_app
 
 client = TestClient(app)
 
@@ -66,6 +67,34 @@ def test_health() -> None:
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+
+
+def test_root_returns_api_metadata_without_frontend(tmp_path: Path) -> None:
+    static_client = TestClient(create_app(tmp_path / "missing"))
+
+    response = static_client.get("/")
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "BondEngine API"
+
+
+def test_single_container_serves_frontend_and_spa_fallback(
+    tmp_path: Path,
+) -> None:
+    index = "<html><body>BondEngine app</body></html>"
+    (tmp_path / "index.html").write_text(index, encoding="utf-8")
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    (assets / "app.js").write_text("console.log('ok');", encoding="utf-8")
+    static_client = TestClient(create_app(tmp_path))
+
+    assert static_client.get("/").text == index
+    assert static_client.get("/assets/app.js").status_code == 200
+    assert static_client.get("/portfolio/overview").text == index
+    assert static_client.get("/missing.js").status_code == 404
+    assert static_client.get("/api/v1/unknown").status_code == 404
+    assert static_client.get("/docs").status_code == 200
+    assert static_client.get("/api/v1/health").json()["status"] == "ok"
 
 
 def test_par_bond_at_issue_prices_at_100() -> None:

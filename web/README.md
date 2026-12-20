@@ -124,16 +124,46 @@ Returns the bond profile and coupon schedule without pricing.
 
 Returns the API status and version.
 
-## Docker
+## Production image
 
-From the repository root:
+`web/Dockerfile` builds the React frontend and serves it from FastAPI, so one
+container exposes both the dashboard and the API. This is the image used by
+Render.
+
+```bat
+docker build -f web\Dockerfile -t bondengine-web .
+docker run --rm -p 8080:8000 -e PORT=8000 bondengine-web
+```
+
+Open <http://127.0.0.1:8080>. When the built frontend is present, FastAPI serves
+`index.html` at `/`, hashed assets at `/assets`, and falls back to `index.html`
+for client-side routes. Unknown `/api/*` paths still return 404. Set
+`BONDENGINE_STATIC_DIR` to serve a different frontend build directory.
+
+## Deploy to Render
+
+`render.yaml` defines a free Render Blueprint web service:
+
+- Docker build from `web/Dockerfile` at the repository root.
+- Health check at `/api/v1/health`.
+- Automatic deploys from `main`.
+- Public HTTPS `onrender.com` URL. Free services sleep after 15 idle minutes and
+  wake in about a minute.
+
+To deploy, open the Render Dashboard, choose **New → Blueprint**, connect the
+`AniveshGuptaOfficial/bondengine` repository, and apply the `bondengine` service.
+No environment variables or databases are required.
+
+## Docker Compose
+
+For the separate local frontend/API stack, from the repository root:
 
 ```bat
 docker compose -f web\docker-compose.yml up --build
 ```
 
-Open <http://127.0.0.1:8080>. The frontend container serves the built app and
-proxies `/api` to the backend container.
+Open <http://127.0.0.1:8080>. The frontend container serves the built app with
+Nginx and proxies `/api` to the backend container.
 
 ## Scope
 
@@ -152,5 +182,7 @@ frontend architecture.
   not modelled.
 - Holidays are explicit. No country calendar is inferred.
 - Set `VITE_API_BASE` when the API is served from a different origin.
-- The API allows the local Vite development origins by default. Add production
-  origins to `CORSMiddleware` in `web/backend/app/main.py` if needed.
+- The API allows the local Vite development origins by default. The
+  single-container production image serves the frontend and API from the same
+  origin, so it needs no CORS configuration. Add other origins in
+  `web/backend/app/main.py` if frontend and backend are split.

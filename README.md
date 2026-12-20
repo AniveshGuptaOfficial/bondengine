@@ -95,7 +95,19 @@ npm run dev
 ```
 
 Open <http://127.0.0.1:5173>. See `web/README.md` for the API contract, tests,
-and Docker Compose workflow.
+and Docker workflow.
+
+### Deploy on Render
+
+The repository includes `render.yaml` and `web/Dockerfile` for a single-container
+public deployment. FastAPI serves both the API and the built React frontend, so
+there is one HTTPS URL and no cross-origin API setup.
+
+In the Render Dashboard, choose **New → Blueprint**, connect this repository, and
+apply the `bondengine` service. Render builds `web/Dockerfile`, checks
+`/api/v1/health`, and publishes an `onrender.com` URL. The free plan sleeps after
+15 minutes without traffic and wakes in about a minute. See `web/README.md` for
+local production-image commands and deployment notes.
 
 ## Make targets
 
@@ -117,6 +129,8 @@ make web-dev
 make web-test
 make web-build
 make web-docker
+make web-image
+make web-serve
 ```
 
 On Windows, point Make at the virtual environment if `python` is not already the
@@ -236,7 +250,7 @@ print(fitted.elasticity, fitted.r_squared)
 
 ## Quality and performance
 
-- **525 tests** pass in the normal suite (plus **11** web API tests).
+- **525 tests** pass in the normal suite (plus **13** web API tests).
 - **97% statement coverage** across `src/bondengine`.
 - **20/20** end-to-end checks pass in `run_eval.py`.
 - Tests are split into unit, edge, Hypothesis invariant, and benchmark suites.
@@ -272,8 +286,10 @@ run_eval.py          end-to-end deterministic evaluation
 web/
   backend/           FastAPI adapter and API tests
   frontend/          React/Vite/Recharts dashboard
-  docker-compose.yml web stack
+  Dockerfile         single-container production image
+  docker-compose.yml local two-container web stack
 Dockerfile           container build and test
+render.yaml          Render Blueprint for the public web service
 Makefile             local and Docker workflows
 ```
 

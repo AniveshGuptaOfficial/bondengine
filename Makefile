@@ -2,8 +2,9 @@ PYTHON ?= python
 PYTEST ?= $(PYTHON) -m pytest
 DOCKER ?= docker
 IMAGE ?= bond-engine
+WEB_IMAGE ?= bondengine-web
 
-.PHONY: help run install test test-cov bench bench-percentiles eval eval-json docker-build docker-test docker-eval web-install web-api web-dev web-test web-build web-docker clean
+.PHONY: help run install test test-cov bench bench-percentiles eval eval-json docker-build docker-test docker-eval web-install web-api web-dev web-test web-build web-docker web-image web-serve clean
 
 help:
 	@echo BondEngine targets
@@ -24,6 +25,8 @@ help:
 	@echo   make web-test          Run the web API tests
 	@echo   make web-build         Build the frontend
 	@echo   make web-docker        Run the web stack with Docker Compose
+	@echo   make web-image         Build the single-container production web image
+	@echo   make web-serve         Serve the production web image on port 8080
 	@echo   make clean             Remove local test and coverage caches
 
 run: docker-build docker-eval
@@ -67,6 +70,12 @@ web-build:
 
 web-docker:
 	$(DOCKER) compose -f web/docker-compose.yml up --build
+
+web-image:
+	$(DOCKER) build -f web/Dockerfile -t $(WEB_IMAGE) .
+
+web-serve:
+	$(DOCKER) run --rm -p 8080:8000 -e PORT=8000 $(WEB_IMAGE)
 
 docker-build:
 	$(DOCKER) build -t $(IMAGE) .
